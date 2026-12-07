@@ -4,8 +4,16 @@ Programa que toma un conjunto de frases por teclado, construye el vocabulario
 empezando por la letra `p`, propone la formalización y obtiene la deducción
 formal siguiendo las reglas de la colección de fórmulas del curso.
 
-**Versión actual: 2.3.1.** La web la muestra al pie, dentro de un rectángulo
+**Versión actual: 2.3.2.** La web la muestra al pie, dentro de un rectángulo
 negro con el texto en degradado rojo, naranja y morado.
+
+### Novedades de la 2.3.2
+
+- **Reducción al absurdo:** cuando la conclusión es una sola letra, el motor
+  intenta demostrarla suponiendo su negación y buscando una contradicción.
+  Si lo consigue, la web muestra el aviso «Resuelto por reducción al absurdo».
+- El aviso aparece en el bloque de la deducción, encima de las líneas de la
+  prueba.
 
 ### Novedades de la 2.3.1
 

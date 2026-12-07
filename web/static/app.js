@@ -851,6 +851,7 @@
   /* ------------------------------------------------------------------ */
   const lineasPrueba = $("#lineas-prueba");
   const resumen = $("#resumen-ejercicio");
+  const metodoDeduccion = $("#metodo-deduccion");
   const avisoCopiar = $("#aviso-copiar");
 
   function claseRegla(raw) {
@@ -997,6 +998,10 @@
         vocab: recogerVocabulario(),
         force_ai: forzarIA,
       });
+      if (metodoDeduccion) {
+        metodoDeduccion.hidden = true;
+        metodoDeduccion.textContent = "";
+      }
       if (!data.ok) {
         if (data.errores) marcarErrores(data.errores);
         $("#resultado").hidden = true;
@@ -1048,6 +1053,10 @@
       pintarResumen(data.premises, data.goal);
       pintarPrueba(data.lines);
       pintarExplicaciones(data.lines);
+      if (metodoDeduccion) {
+        metodoDeduccion.textContent = data.mensaje_metodo || "";
+        metodoDeduccion.hidden = !data.mensaje_metodo;
+      }
       $("#resultado").hidden = false;
       $("#explicacion").hidden = false;
       marcarPaso(2, "hecho");

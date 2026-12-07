@@ -612,6 +612,15 @@ class ProofBuilder:
         if n is not None:
             return n
 
+        # (5a) reducción al absurdo para una conclusión atómica.  Si la meta
+        # es una sola letra, se supone su negación y se busca una
+        # contradicción antes de recurrir al análisis de casos.
+        if goal.kind in ("var", "pred") and depth == 0:
+            try:
+                return self._reductio_atom(goal, depth, budget.fork())
+            except Failure:
+                pass
+
         # (5b) una conjunción se prueba componente a componente.  Se hace
         #      antes del análisis de casos para no encadenar dilemas
         #      innecesarios cuando las dos partes ya están escritas.
@@ -1166,6 +1175,25 @@ def prove(premises, goal, caps=(250, 800), levels=(4, 6),
             n = b.emit(original, "IDN", [n], depth=0, force=True)
         return prune(b.lines, n)
     return None
+
+
+def es_reduccion_al_absurdo(lines, goal):
+    """¿La prueba concluye `goal` por reducción al absurdo?
+
+    Se reconoce el esquema: se abre un supuesto con ¬goal, se llega a una
+    contradicción y se cierra con Abs; después, por doble negación, se
+    recupera goal.  Sólo se considera para conclusiones atómicas.
+    """
+    if not lines or goal.kind not in ("var", "pred"):
+        return False
+    if not any(ln.hyp and ln.depth == 1 and ln.formula == neg(goal)
+               for ln in lines):
+        return False
+    ultima = lines[-1]
+    if ultima.rule != "Dn" or nf(ultima.formula) != nf(goal):
+        return False
+    return any(ln.rule == "Abs" and ln.formula == neg(neg(goal))
+               for ln in lines)
 
 
 def prune(lines, root=None):

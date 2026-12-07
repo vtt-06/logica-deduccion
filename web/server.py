@@ -27,7 +27,7 @@ RAIZ = Path(__file__).resolve().parent
 sys.path.insert(0, str(RAIZ.parent))
 
 from formulas import F, parse_formula, render, atoms       # noqa: E402
-from prover import prove                                  # noqa: E402
+from prover import prove, es_reduccion_al_absurdo         # noqa: E402
 from tablas_verdad import comparar_formulas, generar_tabla  # noqa: E402
 from comprobador import comprobar                          # noqa: E402
 import formalize as fz                                    # noqa: E402
@@ -1022,6 +1022,7 @@ def api_deducir(data, proveedor=None):
                         "ia": asistente_ia.configurado(proveedor),
                         "puede_ae": asistente_ia.configurado(proveedor)}
 
+    reduccion = es_reduccion_al_absurdo(lines, meta)
     vistas = _vistas_de_prueba(lines)
     plain = formato_libro(lines)
     if vocab is not None:
@@ -1043,6 +1044,9 @@ def api_deducir(data, proveedor=None):
         "aviso_variante": aviso_variante,
         "ia_aplicada": ia_aplicada,
         "aviso_ia": aviso_ia,
+        "metodo": "reduccion_absurdo" if reduccion else "",
+        "mensaje_metodo": ("Resuelto por reducción al absurdo"
+                           if reduccion else ""),
     }
     if vocab is not None:
         respuesta["vocab"] = vocab
