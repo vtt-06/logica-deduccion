@@ -15,7 +15,10 @@ formalización en frases nuevas:
 
   se propone como ``p→q``.
 
-El almacén es un JSON local.  No se envía nada a internet.
+El almacén es un JSON local.  Si se configura una base de datos PostgreSQL
+(``LOGICA_DB_URL`` o ``DATABASE_URL``), se guarda además una copia remota para
+que la memoria sobreviva a los reinicios del servicio; nunca se envía nada a
+otro sitio.
 """
 
 import copy
@@ -27,6 +30,7 @@ import threading
 from datetime import datetime
 
 from formulas import atoms, parse_formula
+from almacen import crear_almacen
 
 RUTA_POR_DEFECTO = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "aprendizaje.json")
@@ -133,23 +137,48 @@ def _limpia(texto):
 
 
 class Aprendizaje:
-    """Almacén local de frases confirmadas y plantillas."""
+    """Almacén de frases confirmadas, plantillas y ejercicios."""
 
-    def __init__(self, ruta=None):
+    def __init__(self, ruta=None, remoto=None):
         self.ruta = (ruta or os.environ.get("LOGICA_APRENDIZAJE_RUTA")
                      or RUTA_POR_DEFECTO)
         self._lock = threading.RLock()
         self.datos = {"version": 1, "exactas": {}, "plantillas": [],
                       "ejercicios": [], "banco": []}
+        if remoto is None:
+            self.remoto = crear_almacen()
+        elif remoto is False:
+            self.remoto = None
+        else:
+            self.remoto = remoto
         self._cargar()
 
     # -- persistencia ------------------------------------------------------
-    def _cargar(self):
+    def _leer_local(self):
         try:
             with open(self.ruta, encoding="utf-8") as fh:
-                datos = json.load(fh)
+                return json.load(fh)
         except (OSError, ValueError):
-            return
+            return None
+
+    def _cargar(self):
+        datos = None
+        if self.remoto is not None:
+            correcto, datos = self.remoto.cargar()
+            if not correcto:
+                # No se ha podido consultar la base de datos.  Se usa la
+                # copia local, pero no se escribe en remoto para no pisar
+                # una memoria buena con datos incompletos.
+                self.remoto = None
+                datos = self._leer_local()
+            elif datos is None:
+                # Primera puesta en marcha: se sube la memoria local que ya
+                # exista para no perderla al empezar a usar la base de datos.
+                datos = self._leer_local()
+                if isinstance(datos, dict):
+                    self.remoto.guardar(datos)
+        else:
+            datos = self._leer_local()
         if not isinstance(datos, dict):
             return
         exactas = datos.get("exactas")
@@ -215,6 +244,8 @@ class Aprendizaje:
             # El aprendizaje es una ayuda: si no se puede escribir, la
             # aplicación sigue funcionando.
             pass
+        if self.remoto is not None:
+            self.remoto.guardar(self.datos)
 
     # -- consulta ----------------------------------------------------------
     def buscar(self, frase, cuantificado):
@@ -705,6 +736,7 @@ class Aprendizaje:
                 "plantillas": len(self.datos["plantillas"]),
                 "ejercicios": len(self.datos["ejercicios"]),
                 "banco": len(self.datos["banco"]),
+                "remoto": self.remoto is not None,
             }
 
     def olvidar(self):
@@ -716,4 +748,6 @@ class Aprendizaje:
                     os.remove(self.ruta)
             except OSError:
                 pass
+            if self.remoto is not None:
+                self.remoto.guardar(self.datos)
             return True

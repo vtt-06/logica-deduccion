@@ -22,12 +22,39 @@ No subas:
    - Start command: `python3 web/server.py`
 4. `render.yaml` activa el aprendizaje con `LOGICA_APRENDIZAJE=1`. El banco de
    frases se guarda siempre, incluso con `LOGICA_APRENDIZAJE=0`; esa variable
-   sólo controla la reutilización automática de fórmulas. Ten en cuenta que
-   todos los visitantes comparten el mismo archivo y que, en el plan gratuito,
-   Render puede borrarlo al reiniciar o redesplegar. Para conservarlo hace
-   falta un disco persistente o una base de datos externa.
+   sólo controla la reutilización automática de fórmulas. Todos los visitantes
+   comparten la misma memoria. En el plan gratuito, Render borra el archivo
+   local al reiniciar o redesplegar.
 5. Pulsa **Deploy**. La dirección será parecida a
    `https://logica-deduccion.onrender.com`.
+
+## Memoria que sobrevive a los reinicios (Neon)
+
+Para que los ejercicios no se pierdan cuando Render duerme o redespliega el
+servicio, conecta una base de datos PostgreSQL gratuita:
+
+1. Crea una cuenta en <https://neon.com> y un proyecto nuevo (plan Free).
+2. Copia la cadena de conexión que aparece en **Connect**.
+3. En Render, abre **Environment** y añade:
+
+   | Variable | Valor |
+   | --- | --- |
+   | `DATABASE_URL` | la cadena de conexión de Neon |
+
+4. Guarda y pulsa **Manual Deploy**.
+5. La aplicación crea la tabla `fralog_memoria` sola. La memoria local que ya
+   hubiera se sube a la base de datos la primera vez.
+6. Comprueba `https://TU-APP.onrender.com/api/salud`: debe aparecer
+   `"remoto": true` dentro de `memoria`.
+
+Neon no pausa los proyectos gratuitos por inactividad: la base de datos se
+duerme a los 5 minutos y se despierta sola con la siguiente consulta. También
+vale cualquier otro PostgreSQL (Supabase, Aiven, etc.). Si no se configura
+ninguna variable, la aplicación sigue usando el JSON local sin depender de
+nada externo.
+
+No pongas la cadena de conexión en `render.yaml` ni en el repositorio: contiene
+la contraseña. Guárdala sólo en las variables de entorno de Render.
 
 ## Activar la ayuda exterior (A.E.)
 

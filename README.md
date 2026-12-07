@@ -4,8 +4,20 @@ Programa que toma un conjunto de frases por teclado, construye el vocabulario
 empezando por la letra `p`, propone la formalización y obtiene la deducción
 formal siguiendo las reglas de la colección de fórmulas del curso.
 
-**Versión actual: 2.3.3.** La web la muestra al pie, dentro de un rectángulo
+**Versión actual: 2.4.0.** La web la muestra al pie, dentro de un rectángulo
 negro con el texto en degradado rojo, naranja y morado.
+
+### Novedades de la 2.4.0
+
+- **Memoria persistente opcional:** se puede conectar una base de datos
+  PostgreSQL gratuita (por ejemplo Neon). La memoria deja de perderse cuando
+  Render reinicia o duerme el servicio.
+- **Sin base de datos sigue funcionando igual:** si no se configura nada, se
+  usa el archivo JSON local de siempre y el programa no necesita dependencias.
+- **Reutilización de la conexión:** la base de datos se consulta y actualiza
+  con una sola conexión; si Neon la duerme, se reconecta automáticamente.
+- **Diagnóstico:** `/api/salud` indica si la memoria se está guardando en una
+  base de datos remota (`"remoto": true`).
 
 ### Novedades de la 2.3.3
 
@@ -188,6 +200,34 @@ La página sigue el mismo flujo que el programa de terminal:
 
 Incluye ejemplos de un clic (incluidos los dos ejercicios del examen), guarda
 el último borrador en el navegador y funciona en pantallas de móvil.
+
+### Memoria persistente con una base de datos gratuita
+
+Por defecto la memoria se guarda en `aprendizaje.json`. En Render ese archivo
+se pierde al reiniciar o redesplegar el servicio. Para conservarla se puede
+usar **Neon** (PostgreSQL gratuito, sin caducidad y sin pausas por inactividad):
+
+1. Crea una cuenta en <https://neon.com> y un proyecto nuevo (plan gratuito).
+2. En **Connect** copia la cadena de conexión de PostgreSQL, parecida a
+   `postgresql://usuario:clave@ep-...neon.tech/neondb?sslmode=require`.
+3. En Render abre **Environment**, añade la variable `DATABASE_URL` con esa
+   cadena y guarda. Después pulsa **Manual Deploy**.
+4. La primera vez, la aplicación crea sola la tabla `fralog_memoria`. La
+   memoria local que ya exista se sube a la base de datos.
+5. Comprueba `/api/salud`: debe aparecer `"remoto": true`.
+
+También sirve cualquier otro PostgreSQL (Supabase, Aiven, un servidor propio).
+La variable `LOGICA_DB_URL` tiene prioridad sobre `DATABASE_URL`, por si se
+quiere usar una base de datos distinta en pruebas locales:
+
+```bash
+LOGICA_DB_URL='postgresql://...' python3 web/server.py
+```
+
+Si no se define ninguna de las dos variables, todo sigue funcionando con el
+JSON local y sin instalar dependencias. La conexión se reutiliza entre
+peticiones y, si Neon duerme la base de datos, se reconecta automáticamente.
+Nunca se escriben credenciales en el código ni en los registros.
 
 ### Buscador
 
@@ -506,12 +546,14 @@ Se usan las del profesor en las soluciones del examen.
 | `tablas_verdad.py` | Evaluación de fórmulas y generación de tablas de verdad. |
 | `prover.py` | Motor de deducción: las reglas y la búsqueda de la prueba. |
 | `formalize.py` | Vocabulario desde `p` y análisis de las frases por capas. |
-| `aprendizaje.py` | Memoria local: frases confirmadas y plantillas por imitación. |
+| `aprendizaje.py` | Memoria: frases confirmadas, plantillas y ejercicios. |
+| `almacen.py` | Copia opcional de la memoria en PostgreSQL (Neon). |
 | `asistente_ia.py` | Conector opcional con una IA compatible con OpenAI. |
 | `busqueda.py` | Búsqueda opcional en DuckDuckGo para dar contexto a la IA. |
 | `web/config_ia.env.example` | Plantilla para configurar la IA y la búsqueda. |
 | `aprendizaje.json` | Datos aprendidos (se crea al primer ejercicio deducido). |
 | `test_logica.py` | Batería de pruebas del motor de deducción. |
+| `requirements.txt` | Sólo `psycopg`, para la base de datos opcional. |
 | `web/server.py` | Servidor web local (sólo biblioteca estándar). |
 | `web/static/` | Interfaz: HTML, estilos y JavaScript. |
 

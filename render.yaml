@@ -10,3 +10,7 @@ services:
         value: "3.12.7"
       - key: LOGICA_APRENDIZAJE
         value: "1"
+      # Cadena de conexión de PostgreSQL (Neon). Se rellena en el panel de
+      # Render, nunca en este archivo.
+      - key: DATABASE_URL
+        sync: false
