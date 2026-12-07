@@ -814,6 +814,9 @@ def _concordancia_negativa(text):
 def _clean(text):
     """Quita marcadores, normaliza y resuelve los "no" de sujeto."""
     text = text.strip()
+    # La conclusión puede llegar con la flecha que escribe el usuario
+    # («=> Por tanto, …»); se quita antes de buscar el marcador.
+    text = re.sub(r"^\s*=>\s*", "", text).strip()
     text = re.sub(CONCLUSION_MARKERS, "", text, flags=re.IGNORECASE).strip()
     text = re.sub(r"^\s*sii\b", "si y sólo si", text, flags=re.IGNORECASE)
 

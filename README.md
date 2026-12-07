@@ -4,8 +4,16 @@ Programa que toma un conjunto de frases por teclado, construye el vocabulario
 empezando por la letra `p`, propone la formalización y obtiene la deducción
 formal siguiendo las reglas de la colección de fórmulas del curso.
 
-**Versión actual: 2.3.0.** La web la muestra al pie, dentro de un rectángulo
+**Versión actual: 2.3.1.** La web la muestra al pie, dentro de un rectángulo
 negro con el texto en degradado rojo, naranja y morado.
+
+### Novedades de la 2.3.1
+
+- **Deducción con ramas contradictorias:** si un disyunto contiene una
+  contradicción (por ejemplo `¬p ∧ p ∧ q`), el motor la cierra por absorción y
+  continúa con el resto del análisis de casos.
+- **Conclusiones con flecha:** frases como `=> Por tanto, hará frío` se
+  formalizan sin crear un átomo nuevo para el marcador.
 
 ### Novedades de la 2.3.0
 

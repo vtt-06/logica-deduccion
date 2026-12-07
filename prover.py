@@ -568,6 +568,19 @@ class ProofBuilder:
             if f != goal and nf(f) == goal:
                 return self.emit(goal, "Dn", [self.formula_index[f]])
 
+        # (1b bis) explosión: si el contexto ya contiene una contradicción
+        # (una fórmula y su negación), cualquier meta se sigue de ella por
+        # Abs.  Es lo que permite cerrar una rama como «¬p ∧ p ∧ q» al
+        # analizar casos: dentro de esa rama todo es deducible.
+        for f in self.formulas:
+            for g in (neg(f), nf(neg(f))):
+                if g == f:
+                    continue
+                j = self.formula_index.get(g)
+                if j is not None:
+                    return self.emit(goal, "Abs",
+                                     [self.formula_index[f], j], depth=depth)
+
         # (1c) modus tollens hacia atrás: para ¬A, si hay A → B se prueba ¬B
         if goal.kind == "not":
             n = self._mt_backward(goal, depth, budget)
@@ -787,6 +800,18 @@ class ProofBuilder:
                 mark = len(sub.lines)
                 nh = sub.emit(p, "Hip", [], hyp=True, depth=depth + 1)
                 try:
+                    # Si el supuesto es una conjunción, se separan sus
+                    # componentes.  Así una rama como «¬p ∧ p ∧ q» revela
+                    # inmediatamente su contradicción sin encadenar reglas
+                    # que cambiarían el resto de la búsqueda.
+                    if p.kind == "and":
+                        ps = parts_and(p)
+                        for i, parte in enumerate(ps, start=1):
+                            if parte not in sub.formula_index:
+                                sub.emit(parte,
+                                         "Simp%d" % i if len(ps) == 2
+                                         else "Simp",
+                                         [nh], depth=depth + 1)
                     nn = sub.prove(goal, depth + 1, budget.fork())
                 except Failure:
                     ok = False
