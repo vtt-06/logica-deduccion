@@ -4,8 +4,17 @@ Programa que toma un conjunto de frases por teclado, construye el vocabulario
 empezando por la letra `p`, propone la formalización y obtiene la deducción
 formal siguiendo las reglas de la colección de fórmulas del curso.
 
-**Versión actual: 2.3.2.** La web la muestra al pie, dentro de un rectángulo
+**Versión actual: 2.3.3.** La web la muestra al pie, dentro de un rectángulo
 negro con el texto en degradado rojo, naranja y morado.
+
+### Novedades de la 2.3.3
+
+- **Deducción reutilizada:** si el ejercicio ya está guardado en memoria con
+  su prueba, al volver a formalizarlo y deducirlo se reutiliza la deducción
+  guardada en lugar de buscarla otra vez.
+- Los ejercicios guardados antes de la 2.3.2 también muestran el aviso
+  «Resuelto por reducción al absurdo»: el método se reconoce a partir de las
+  líneas de la prueba.
 
 ### Novedades de la 2.3.2
 

@@ -27,7 +27,7 @@ RAIZ = Path(__file__).resolve().parent
 sys.path.insert(0, str(RAIZ.parent))
 
 from formulas import F, parse_formula, render, atoms       # noqa: E402
-from prover import prove, es_reduccion_al_absurdo         # noqa: E402
+from prover import (prove, es_reduccion_al_absurdo, neg)   # noqa: E402
 from tablas_verdad import comparar_formulas, generar_tabla  # noqa: E402
 from comprobador import comprobar                          # noqa: E402
 import formalize as fz                                    # noqa: E402
@@ -630,7 +630,9 @@ def _registrar_banco_frases(items, vocab, cuantificado):
 
 
 def _registrar_ejercicio(data, premisas, meta, vistas, plain,
-                         correcciones=None, aviso_variante=""):
+                         correcciones=None, aviso_variante="",
+                         metodo="", mensaje_metodo="",
+                         ia_aplicada=False, aviso_ia=""):
     """Guarda el ejercicio completo para poder revisarlo desde la memoria."""
     if MEMORIA is None:
         return None
@@ -662,6 +664,11 @@ def _registrar_ejercicio(data, premisas, meta, vistas, plain,
             "calculus": "pred" if cuantificado else "prop",
             "correcciones": correcciones or {},
             "aviso": aviso_variante,
+            "metodo": metodo,
+            "mensaje_metodo": mensaje_metodo,
+            "ia_aplicada": bool(ia_aplicada),
+            "aviso_ia": aviso_ia,
+            "version": VERSION,
         })
     except Exception:
         traceback.print_exc()
@@ -945,6 +952,39 @@ def _ayuda_exterior_deduccion(data, formulas, cuantificado, forzar=False,
     }
 
 
+def _metodo_guardado(ejercicio):
+    """Averigua el método de una deducción ya guardada.
+
+    Las versiones anteriores no guardaban el método.  Para no perder el
+    aviso de la reducción al absurdo, se reconoce el esquema en las líneas
+    guardadas: supuesto de ¬meta, una línea `Abs` con ¬¬meta y cierre `Dn`.
+    """
+    metodo = str(ejercicio.get("metodo") or "")
+    if metodo:
+        return metodo
+    vistas = ejercicio.get("lineas") or []
+    if not vistas:
+        return ""
+    try:
+        meta = parse_formula(str(ejercicio.get("meta") or ""))
+    except Exception:
+        return ""
+    if meta.kind not in ("var", "pred"):
+        return ""
+    if (vistas[-1].get("rawRule") != "Dn" or
+            vistas[-1].get("formula") != render(meta)):
+        return ""
+    supuesto = neg(meta)
+    contradiccion = neg(neg(meta))
+    tiene_supuesto = any(
+        v.get("hyp") and v.get("depth") == 1 and
+        v.get("formula") == render(supuesto) for v in vistas)
+    tiene_abs = any(
+        v.get("rawRule") == "Abs" and
+        v.get("formula") == render(contradiccion) for v in vistas)
+    return "reduccion_absurdo" if tiene_supuesto and tiene_abs else ""
+
+
 def api_deducir(data, proveedor=None):
     crudas = data.get("formulas", [])
     if not isinstance(crudas, list) or len(crudas) < 2:
@@ -964,6 +1004,35 @@ def api_deducir(data, proveedor=None):
     premisas, meta = formulas[:-1], formulas[-1]
     cuantificado = any(a.kind == "pred" for f in formulas for a in atoms(f))
     forzar_ia = bool(data.get("force_ai"))
+
+    # Si el ejercicio ya está guardado en memoria con su deducción, se
+    # reutiliza tal cual.  Sólo se vuelve a buscar la prueba cuando el
+    # usuario pide expresamente la ayuda exterior o no hay nada guardado.
+    if not forzar_ia and MEMORIA is not None:
+        guardado = MEMORIA.buscar_ejercicio_por_formulas(
+            [render(p) for p in premisas], render(meta))
+        if guardado is not None:
+            metodo = _metodo_guardado(guardado)
+            mensaje = str(guardado.get("mensaje_metodo") or "")
+            if metodo == "reduccion_absurdo" and not mensaje:
+                mensaje = "Resuelto por reducción al absurdo"
+            return {
+                "ok": True,
+                "lines": guardado.get("lineas") or [],
+                "premises": guardado.get("premisas") or
+                            [render(p) for p in premisas],
+                "goal": guardado.get("meta") or render(meta),
+                "plain": guardado.get("plain") or "",
+                "aprendido": 0,
+                "correcciones": guardado.get("correcciones") or {},
+                "aviso_variante": guardado.get("aviso") or "",
+                "ia_aplicada": bool(guardado.get("ia_aplicada")),
+                "aviso_ia": guardado.get("aviso_ia") or "",
+                "metodo": metodo,
+                "mensaje_metodo": mensaje,
+                "desde_memoria": True,
+            }
+
     try:
         lines = prove(premisas, meta)
     except Exception:
@@ -1031,8 +1100,12 @@ def api_deducir(data, proveedor=None):
         data["vocab"] = {v["letter"]: v["text"] for v in vocab
                          if v.get("text")}
     aprendido = _registrar_confirmadas(data, list(premisas) + [meta])
-    _registrar_ejercicio(data, premisas, meta, vistas, plain,
-                         correcciones, aviso_variante)
+    _registrar_ejercicio(
+        data, premisas, meta, vistas, plain, correcciones, aviso_variante,
+        metodo="reduccion_absurdo" if reduccion else "",
+        mensaje_metodo=("Resuelto por reducción al absurdo"
+                        if reduccion else ""),
+        ia_aplicada=ia_aplicada, aviso_ia=aviso_ia)
     respuesta = {
         "ok": True,
         "lines": vistas,

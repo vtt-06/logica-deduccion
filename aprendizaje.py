@@ -631,6 +631,25 @@ class Aprendizaje:
                     return dict(ejercicio)
         return None
 
+    def buscar_ejercicio_por_formulas(self, premisas, meta):
+        """Busca un ejercicio guardado por sus fórmulas.
+
+        ``premisas`` y ``meta`` llegan ya escritas con la notación del curso.
+        Se devuelve el ejercicio completo (con su deducción guardada) o
+        ``None``.  Así, al volver a formalizar un ejercicio que ya está en
+        memoria, no hace falta buscar la deducción de nuevo.
+        """
+        premisas = [str(p) for p in (premisas or [])]
+        meta = str(meta or "")
+        with self._lock:
+            for ejercicio in self.datos["ejercicios"]:
+                if (ejercicio.get("premisas") == premisas and
+                        ejercicio.get("meta") == meta and
+                        isinstance(ejercicio.get("lineas"), list) and
+                        ejercicio["lineas"]):
+                    return dict(ejercicio)
+        return None
+
     # -- copia de seguridad -------------------------------------------------
     def exportar(self):
         """Copia completa de la memoria, lista para guardar en un JSON."""
