@@ -4,8 +4,21 @@ Programa que toma un conjunto de frases por teclado, construye el vocabulario
 empezando por la letra `p`, propone la formalización y obtiene la deducción
 formal siguiendo las reglas de la colección de fórmulas del curso.
 
-**Versión actual: 2.4.0.** La web la muestra al pie, dentro de un rectángulo
+**Versión actual: 2.4.1.** La web la muestra al pie, dentro de un rectángulo
 negro con el texto en degradado rojo, naranja y morado.
+
+### Novedades de la 2.4.1
+
+- **Se respetan las correcciones a mano:** si cambias el alfabeto o una
+  fórmula antes de deducir, el motor trabaja exactamente con lo que has
+  escrito. Ya no sustituye tus fórmulas por la propuesta inicial ni por una
+  variante automática.
+- **Deducción local de conclusiones `¬A∨B`:** se demuestra primero `A→B` y se
+  aplica la definición del implicador (DI2). Así ejercicios como
+  `p→(q→v), (¬t∨u)→s, v∧t→u ⊢ ¬p∨(q→s)` se resuelven sin consultar A.E.
+- **A.E. sólo cuando se pide:** si has corregido las fórmulas y el motor no
+  encuentra la prueba, se mantienen tus fórmulas y el botón de ayuda exterior
+  queda disponible para una segunda opinión.
 
 ### Novedades de la 2.4.0
 

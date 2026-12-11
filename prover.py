@@ -602,6 +602,24 @@ class ProofBuilder:
             except Failure:
                 pass
 
+        # (3a) meta ¬A∨B: equivale a A→B.  Se demuestra la implicación por
+        #      TD y se aplica la definición del implicador (DI2).  Sin esta
+        #      táctica, una conclusión como ¬p∨(q→s) obligaba a buscar la
+        #      implicación como lema y podía agotar el presupuesto.
+        if goal.kind == "or":
+            ps = parts_or(goal)
+            if len(ps) == 2:
+                for x, y in (ps, ps[::-1]):
+                    if x.kind != "not" or x.children[0].kind == "not":
+                        continue
+                    try:
+                        nimp = self._subproof(
+                            F("imp", None, (x.children[0], y)),
+                            depth, budget.fork())
+                        return self.emit(goal, "DI2", [nimp], depth=depth)
+                    except Failure:
+                        pass
+
         # (4) una sola regla sobre lo ya escrito
         just = self._elimination(goal)
         if just is not None:
@@ -929,12 +947,15 @@ class ProofBuilder:
             ps = parts_or(goal)
             if len(ps) == 2:
                 x, y = ps
-                if x.kind == "not" and y.kind in ("var", "pred"):
+                # Definición del implicador: A→B  ⊢  ¬A∨B.  El consecuente
+                # puede ser cualquier fórmula, no sólo un átomo; por ejemplo
+                # p→(q→s) ⊢ ¬p∨(q→s).
+                if x.kind == "not":
                     for f in fs:
                         if f.kind == "imp" and f.children[0] == x.children[0] \
                                 and f.children[1] == y:
                             cand.append((2, "DI2", [self.cite(f)]))
-                if y.kind == "not" and x.kind in ("var", "pred"):
+                if y.kind == "not":
                     for f in fs:
                         if f.kind == "imp" and f.children[0] == y.children[0] \
                                 and f.children[1] == x:

@@ -1004,6 +1004,10 @@ def api_deducir(data, proveedor=None):
     premisas, meta = formulas[:-1], formulas[-1]
     cuantificado = any(a.kind == "pred" for f in formulas for a in atoms(f))
     forzar_ia = bool(data.get("force_ai"))
+    # El navegador avisa de que el usuario ha corregido a mano el alfabeto o
+    # alguna fórmula.  En ese caso se trabaja exactamente con lo que ha
+    # escrito: no se sustituye por una variante ni por una propuesta de A.E.
+    formulas_manuales = bool(data.get("manual"))
 
     # Si el ejercicio ya está guardado en memoria con su deducción, se
     # reutiliza tal cual.  Sólo se vuelve a buscar la prueba cuando el
@@ -1046,7 +1050,12 @@ def api_deducir(data, proveedor=None):
     ia_aplicada = False
     vocab = None
     if lines is None:
-        variante = None if forzar_ia else _variante_docente(premisas, meta)
+        # Si el usuario ha corregido las fórmulas a mano, se respetan tal
+        # cual.  El motor intenta deducir con ellas y, si no puede, se le
+        # ofrece la ayuda exterior como acción explícita; nunca se cambia una
+        # fórmula suya por otra.
+        variante = (None if (forzar_ia or formulas_manuales)
+                    else _variante_docente(premisas, meta))
         ayuda = None
         if variante is not None:
             indice, corregida, premisas, lines = variante
@@ -1056,7 +1065,7 @@ def api_deducir(data, proveedor=None):
                 "ajustado la premisa %d a «%s», que es la variante usada en "
                 "la solución de clase; revisa si esa era la intención."
                 % (indice + 1, render(corregida)))
-        else:
+        elif not (formulas_manuales and not forzar_ia):
             ayuda = _ayuda_exterior_deduccion(
                 data, formulas, cuantificado, forzar=forzar_ia,
                 proveedor=proveedor)
@@ -1072,24 +1081,29 @@ def api_deducir(data, proveedor=None):
                     "exterior (A.E.) ha propuesto fórmulas nuevas y la "
                     "deducción se ha comprobado con las reglas del curso. "
                     "Revisa las fórmulas marcadas como «A.E.» antes de usarlas.")
-            else:
-                error = ("No se ha encontrado una deducción con estas "
-                         "reglas. Puede que la conclusión no se siga de las "
-                         "premisas (revisa si falta alguna premisa, como el "
-                         "antecedente de un condicional) o que haya que "
-                         "corregir alguna fórmula.")
-                if not asistente_ia.configurado(proveedor):
-                    error += (" La ayuda exterior (A.E.) no está configurada "
-                              "en este servidor.")
-                elif ayuda is None:
-                    error += (" No se han recibido las frases originales para "
-                              "consultar la ayuda exterior (A.E.).")
-                elif ayuda.get("aviso"):
-                    error += " " + ayuda["aviso"]
-                return {"ok": False, "error": error,
-                        "ia_aplicada": False,
-                        "ia": asistente_ia.configurado(proveedor),
-                        "puede_ae": asistente_ia.configurado(proveedor)}
+
+        if lines is None:
+            error = ("No se ha encontrado una deducción con estas "
+                     "reglas. Puede que la conclusión no se siga de las "
+                     "premisas (revisa si falta alguna premisa, como el "
+                     "antecedente de un condicional) o que haya que "
+                     "corregir alguna fórmula.")
+            if not asistente_ia.configurado(proveedor):
+                error += (" La ayuda exterior (A.E.) no está configurada "
+                          "en este servidor.")
+            elif formulas_manuales and not forzar_ia:
+                error += (" Se mantienen las fórmulas corregidas a mano. "
+                          "Si quieres una segunda opinión, pulsa «Ayuda "
+                          "exterior (A.E.)».")
+            elif ayuda is None:
+                error += (" No se han recibido las frases originales para "
+                          "consultar la ayuda exterior (A.E.).")
+            elif ayuda.get("aviso"):
+                error += " " + ayuda["aviso"]
+            return {"ok": False, "error": error,
+                    "ia_aplicada": False,
+                    "ia": asistente_ia.configurado(proveedor),
+                    "puede_ae": asistente_ia.configurado(proveedor)}
 
     reduccion = es_reduccion_al_absurdo(lines, meta)
     vistas = _vistas_de_prueba(lines)

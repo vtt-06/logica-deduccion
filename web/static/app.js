@@ -14,6 +14,7 @@
     plain: "",
     plantilla: null,
     plantillaTexto: "",
+    textoFormalizado: "",
   };
 
   const EJEMPLOS = {
@@ -799,6 +800,7 @@
           marcarPaso(1, "hecho");
           marcarPaso(2, "activo");
           marcarPaso(3, "");
+          estado.textoFormalizado = area.value;
           irA($("#formalizacion"));
           return true;
         }
@@ -834,6 +836,7 @@
       marcarPaso(1, "hecho");
       marcarPaso(2, "activo");
       marcarPaso(3, "");
+      estado.textoFormalizado = area.value;
       invalidarMemoria();
       if (data.banco_guardadas) actualizarAprendizaje();
       irA($("#formalizacion"));
@@ -980,6 +983,15 @@
       aviso(avisoFormal, "Falta alguna fórmula por escribir.");
       return false;
     }
+    const vocab = recogerVocabulario();
+    // ¿Ha corregido el usuario la propuesta?  Si es así, el servidor no debe
+    // cambiarla por una variante docente ni por una propuesta de A.E.: la
+    // deducción se busca exactamente con las fórmulas escritas a mano.
+    const manual = formulas.some((f, i) =>
+      f !== ((estado.items[i] || {}).formula || "")) ||
+      (estado.vocab || []).some((v) =>
+        (vocab[v.letter] || "") !== (v.text || ""));
+    const respetar = manual && !forzarIA;
     const boton = forzarIA ? $("#btn-ayuda-deduccion") : $("#btn-deducir");
     if (mostrarCarga) cargando(boton, true);
     if (forzarIA) {
@@ -995,8 +1007,9 @@
       const data = await pedir("/api/deducir", {
         formulas,
         sentences: estado.items.map((item) => item.text),
-        vocab: recogerVocabulario(),
+        vocab,
         force_ai: forzarIA,
+        manual,
       });
       if (metodoDeduccion) {
         metodoDeduccion.hidden = true;
@@ -1019,7 +1032,10 @@
       estado.lineas = data.lines;
       estado.plain = data.plain;
       let repintarFormulas = false;
-      if (data.correcciones) {
+      // Con fórmulas corregidas a mano no se pisa ninguna: si el servidor
+      // devuelve correcciones (por ejemplo, de un ejercicio antiguo), se
+      // ignoran y se mantiene lo que el usuario ha escrito.
+      if (data.correcciones && !respetar) {
         Object.entries(data.correcciones).forEach(([indice, formula]) => {
           const item = estado.items[Number(indice)];
           if (item) {
@@ -1039,11 +1055,17 @@
           }
         });
       }
-      if (data.ia_aplicada && data.vocab) {
+      if (data.ia_aplicada && data.vocab && !respetar) {
         estado.vocab = data.vocab;
         pintarVocabulario(data.vocab);
       }
       if (repintarFormulas) pintarFormulas(estado.items);
+      // La formalización aceptada pasa a ser la de referencia: si el usuario
+      // vuelve a deducir sin tocarla, ya no se considera una corrección.
+      const formulasFinales = recogerFormulas();
+      estado.items.forEach((item, i) => {
+        if (formulasFinales[i]) item.formula = formulasFinales[i];
+      });
       if (data.aviso_variante) {
         aviso(avisoFormal, data.aviso_variante, "");
       }
@@ -1080,6 +1102,15 @@
   }
 
   $("#btn-resolver").addEventListener("click", async () => {
+    // Si las frases no han cambiado y ya hay una formalización visible, se
+    // deduce directamente: así no se pierden las fórmulas corregidas a mano.
+    const sinCambios = !$("#formalizacion").hidden &&
+      area.value === estado.textoFormalizado &&
+      $$(".formula-input").length > 0;
+    if (sinCambios) {
+      await deducir(true);
+      return;
+    }
     const ok = await formalizar();
     if (ok) await deducir(true);
   });
